@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reset Password</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f2f6f8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 400px;
+    }
+    h2 {
+      text-align: center;
+      color: #333;
+    }
+    input[type="password"] {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      margin-bottom: 20px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background-color: #a5d6a7;
+      cursor: not-allowed;
+    }
+    button:hover:enabled {
+      background-color: #45a049;
+    }
+    .spinner {
+      display: none;
+      margin-top: 20px;
+      text-align: center;
+    }
+    .spinner.show {
+      display: block;
+    }
+    .success {
+      display: none;
+      margin-top: 20px;
+      text-align: center;
+      color: green;
+    }
+    .success.show {
+      display: block;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 10;
+      padding-top: 100px;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.4);
+    }
+    .modal-content {
+      background-color: #fff;
+      margin: auto;
+      padding: 20px;
+      border: 1px solid #888;
+      width: 80%;
+      max-width: 400px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .close {
+      color: #aaa;
+      float: right;
+      font-size: 24px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Reset Password</h2>
+    <input type="password" id="newPassword" placeholder="New password" />
+    <input type="password" id="confirmPassword" placeholder="Confirm password" />
+    <button id="resetBtn" onclick="resetPassword()">Reset Password</button>
+    <div id="loadingSpinner" class="spinner">Processing...</div>
+    <div id="successMessage" class="success">Password has been reset successfully!</div>
+  </div>
+
+  <div id="errorModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <p id="modalText">Error message</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm";
+
+    const supabaseUrl = "https://wrlbzyordurczjobjmvl.supabase.co"; // Your Supabase URL
+    const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndybGJ6eW9yZHVyY3pqb2JqbXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE1NDk3MjksImV4cCI6MjA2NzEyNTcyOX0.bcnkjv9Ty336hZkmCaDJGUlvFruRkBqGtdxlTOHNA0k"; // Your anon key
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+    const newPasswordInput = document.getElementById('newPassword');
+    const confirmPasswordInput = document.getElementById('confirmPassword');
+    const resetBtn = document.getElementById('resetBtn');
+    const loading = document.getElementById('loadingSpinner');
+    const success = document.getElementById('successMessage');
+
+    // Parse tokens from URL hash (after #), as Supabase sends tokens here on password recovery links
+    function parseHashTokens() {
+      // window.location.hash looks like: #access_token=...&refresh_token=...&...
+      const hash = window.location.hash.substring(1); // remove leading #
+      const params = new URLSearchParams(hash);
+      return {
+        access_token: params.get('access_token'),
+        refresh_token: params.get('refresh_token'),
+      };
+    }
+
+    const { access_token: accessToken, refresh_token: refreshToken } = parseHashTokens();
+
+    if (!accessToken || !refreshToken) {
+      showModal("Missing reset credentials. Please use the link from your email.");
+      resetBtn.disabled = true;
+    }
+
+    async function resetPassword() {
+      const newPass = newPasswordInput.value.trim();
+      const confirmPass = confirmPasswordInput.value.trim();
+
+      if (newPass !== confirmPass) {
+        showModal("Passwords do not match.");
+        return;
+      }
+
+      if (newPass.length < 6) {
+        showModal("Password is too short (minimum 6 characters).");
+        return;
+      }
+
+      resetBtn.disabled = true;
+      loading.classList.add('show');
+
+      try {
+        // Step 1: Set session using the tokens from the URL hash
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken
+        });
+
+        if (sessionError) throw new Error("Authentication failed. The link may be expired.");
+
+        // Step 2: Update password
+        const { error: updateError } = await supabase.auth.updateUser({ password: newPass });
+        loading.classList.remove('show');
+
+        if (updateError) {
+          showModal("Failed to reset password: " + updateError.message);
+          resetBtn.disabled = false;
+        } else {
+          success.classList.add('show');
+          // Optionally, you could redirect after a few seconds or show a login button
+        }
+      } catch (e) {
+        loading.classList.remove('show');
+        showModal("Unexpected error: " + e.message);
+        resetBtn.disabled = false;
+      }
+    }
+
+    window.resetPassword = resetPassword;
+
+    function showModal(message) {
+      const modal = document.getElementById('errorModal');
+      document.getElementById('modalText').textContent = message;
+      modal.classList.add('show');
+    }
+
+    window.closeModal = function () {
+      document.getElementById('errorModal').classList.remove('show');
+    };
+  </script>
+
+</body>
+</html>
