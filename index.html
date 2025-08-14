@@ -84,7 +84,6 @@
       color: var(--success-color);
     }
 
-    /* Mobile adjustments */
     @media (max-width: 480px) {
       .container {
         padding: 1.5rem;
@@ -106,7 +105,6 @@
   <div id="message" class="message"></div>
 </div>
 
-<!-- Load Supabase JS client -->
 <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <script>
   const SUPABASE_URL = "https://wrlbzyordurczjobjmvl.supabase.co";
@@ -114,20 +112,15 @@
 
   const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // Get tokens from hash fragment
-  const urlParams = new URLSearchParams(window.location.hash.substring(1));
-  const access_token = urlParams.get("access_token");
-  const refresh_token = urlParams.get("refresh_token");
-
-  if (!access_token || !refresh_token) {
-    document.getElementById("message").innerHTML =
-      `<span class="error">Missing reset credentials. Please open the link from your email.</span>`;
-  } else {
-    client.auth.setSession({
-      access_token,
-      refresh_token
-    });
+  // ✅ Exchange token from URL for a Supabase session
+  async function initSession() {
+    const { error } = await client.auth.exchangeCodeForSession(window.location.href);
+    if (error) {
+      document.getElementById("message").innerHTML =
+        `<span class="error">Invalid or expired reset link. Please request a new one.</span>`;
+    }
   }
+  initSession();
 
   document.getElementById("resetBtn").addEventListener("click", async () => {
     const newPass = document.getElementById("newPassword").value;
@@ -155,4 +148,3 @@
 
 </body>
 </html>
-
