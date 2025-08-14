@@ -2,132 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Reset Password</title>
   <style>
+    :root {
+      --primary-color: teal;
+      --primary-hover: #006666;
+      --error-color: red;
+      --success-color: green;
+      --background-color: #f5f6fa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
       font-family: Arial, sans-serif;
-      background-color: #f2f6f8;
+      background: var(--background-color);
       display: flex;
-      align-items: center;
       justify-content: center;
-      height: 100vh;
-      margin: 0;
+      align-items: center;
+      min-height: 100vh;
+      padding: 1rem;
     }
+
     .container {
-      background: white;
-      padding: 40px;
-      border-radius: 10px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-      width: 100%;
+      background: #fff;
+      padding: 2rem;
+      border-radius: 8px;
+      box-shadow: 0px 2px 10px rgba(0,0,0,0.1);
       max-width: 400px;
+      width: 100%;
     }
-    h2 { text-align: center; color: #333; }
-    input { width:100%; padding:10px; margin:10px 0; border:1px solid #ccc; border-radius:6px; }
-    button { width:100%; padding:12px; background:#4caf50; color:white; border:none; border-radius:6px; font-size:16px; cursor:pointer; }
-    button:hover { background:#45a049; }
-    .spinner { display:none; text-align:center; margin-top:20px; }
-    .spinner.show { display:block; }
-    .success { display:none; text-align:center; color:green; margin-top:20px; }
-    .success.show { display:block; }
-    .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); z-index:10; }
-    .modal-content { background:white; margin:auto; padding:20px; border-radius:10px; max-width:400px; text-align:center; }
-    .close { float:right; font-size:24px; cursor:pointer; color:#aaa; }
+
+    h2 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 1rem;
+      font-size: clamp(1.25rem, 4vw, 1.75rem);
+    }
+
+    input {
+      width: 100%;
+      padding: 0.75rem;
+      margin: 0.5rem 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 1rem;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.75rem;
+      background: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 5px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background: var(--primary-hover);
+    }
+
+    .message {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .error {
+      color: var(--error-color);
+    }
+
+    .success {
+      color: var(--success-color);
+    }
+
+    /* Mobile adjustments */
+    @media (max-width: 480px) {
+      .container {
+        padding: 1.5rem;
+      }
+      input, button {
+        font-size: 0.95rem;
+        padding: 0.65rem;
+      }
+    }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    <h2>Reset Password</h2>
-    <input type="password" id="newPassword" placeholder="New password" />
-    <input type="password" id="confirmPassword" placeholder="Confirm password" />
-    <button id="resetBtn" onclick="resetPassword()">Reset Password</button>
-    <div id="loadingSpinner" class="spinner">Processing...</div>
-    <div id="successMessage" class="success">Password has been reset successfully!</div>
-  </div>
+<div class="container">
+  <h2>Reset Your Password</h2>
+  <input type="password" id="newPassword" placeholder="Enter new password" />
+  <input type="password" id="confirmPassword" placeholder="Confirm new password" />
+  <button id="resetBtn">Reset Password</button>
+  <div id="message" class="message"></div>
+</div>
 
-  <div id="errorModal" class="modal">
-    <div class="modal-content">
-      <span class="close" onclick="closeModal()">&times;</span>
-      <p id="modalText">Error message</p>
-    </div>
-  </div>
+<!-- Load Supabase JS client -->
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://wrlbzyordurczjobjmvl.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndybGJ6eW9yZHVyY3pqb2JqbXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE1NDk3MjksImV4cCI6MjA2NzEyNTcyOX0.bcnkjv9Ty336hZkmCaDJGUlvFruRkBqGtdxlTOHNA0k";
 
-  <script type="module">
-    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm";
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const supabaseUrl = "https://wrlbzyordurczjobjmvl.supabase.co";
-    const supabaseAnonKey = "YOUR_SUPABASE_ANON_KEY";
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+  // Get tokens from hash fragment
+  const urlParams = new URLSearchParams(window.location.hash.substring(1));
+  const access_token = urlParams.get("access_token");
+  const refresh_token = urlParams.get("refresh_token");
 
-    const newPasswordInput = document.getElementById('newPassword');
-    const confirmPasswordInput = document.getElementById('confirmPassword');
-    const resetBtn = document.getElementById('resetBtn');
-    const loading = document.getElementById('loadingSpinner');
-    const success = document.getElementById('successMessage');
+  if (!access_token || !refresh_token) {
+    document.getElementById("message").innerHTML =
+      `<span class="error">Missing reset credentials. Please open the link from your email.</span>`;
+  } else {
+    client.auth.setSession({
+      access_token,
+      refresh_token
+    });
+  }
 
-    function parseHashTokens() {
-      const hash = window.location.hash.substring(1);
-      const params = new URLSearchParams(hash);
-      return {
-        access_token: params.get('access_token'),
-        refresh_token: params.get('refresh_token'),
-      };
+  document.getElementById("resetBtn").addEventListener("click", async () => {
+    const newPass = document.getElementById("newPassword").value;
+    const confirmPass = document.getElementById("confirmPassword").value;
+    const messageDiv = document.getElementById("message");
+
+    if (newPass !== confirmPass) {
+      messageDiv.innerHTML = `<span class="error">Passwords do not match.</span>`;
+      return;
+    }
+    if (newPass.length < 6) {
+      messageDiv.innerHTML = `<span class="error">Password must be at least 6 characters long.</span>`;
+      return;
     }
 
-    const { access_token, refresh_token } = parseHashTokens();
+    const { error } = await client.auth.updateUser({ password: newPass });
 
-    if (!access_token || !refresh_token) {
-      console.warn("Reset credentials missing. The button will show an error if clicked.");
+    if (error) {
+      messageDiv.innerHTML = `<span class="error">${error.message}</span>`;
+    } else {
+      messageDiv.innerHTML = `<span class="success">Password has been reset successfully! You can now log in.</span>`;
     }
-
-    async function resetPassword() {
-      if (!access_token || !refresh_token) {
-        showModal("Missing reset credentials. Please open the link from your email.");
-        return;
-      }
-
-      const newPass = newPasswordInput.value.trim();
-      const confirmPass = confirmPasswordInput.value.trim();
-
-      if (newPass !== confirmPass) { showModal("Passwords do not match."); return; }
-      if (newPass.length < 6) { showModal("Password must be at least 6 characters."); return; }
-
-      resetBtn.disabled = true;
-      loading.classList.add('show');
-
-      try {
-        const { error: sessionError } = await supabase.auth.setSession({
-          access_token,
-          refresh_token
-        });
-        if (sessionError) throw new Error("Authentication failed or link expired.");
-
-        const { error: updateError } = await supabase.auth.updateUser({ password: newPass });
-        loading.classList.remove('show');
-
-        if (updateError) { showModal("Failed to reset password: " + updateError.message); resetBtn.disabled = false; }
-        else { success.classList.add('show'); }
-
-      } catch (e) {
-        loading.classList.remove('show');
-        showModal("Unexpected error: " + e.message);
-        resetBtn.disabled = false;
-      }
-    }
-
-    window.resetPassword = resetPassword;
-
-    function showModal(message) {
-      const modal = document.getElementById('errorModal');
-      document.getElementById('modalText').textContent = message;
-      modal.style.display = "block";
-    }
-
-    window.closeModal = function() {
-      document.getElementById('errorModal').style.display = "none";
-    }
-  </script>
+  });
+</script>
 
 </body>
 </html>
