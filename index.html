@@ -5,146 +5,147 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Reset Password</title>
   <style>
-    :root {
-      --primary-color: teal;
-      --primary-hover: #006666;
-      --error-color: red;
-      --success-color: green;
-      --background-color: #f5f6fa;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
     body {
       font-family: Arial, sans-serif;
-      background: var(--background-color);
+      background: #f4f6f8;
       display: flex;
-      justify-content: center;
       align-items: center;
-      min-height: 100vh;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
       padding: 1rem;
     }
-
     .container {
-      background: #fff;
+      background: white;
       padding: 2rem;
       border-radius: 8px;
-      box-shadow: 0px 2px 10px rgba(0,0,0,0.1);
+      box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
       max-width: 400px;
       width: 100%;
+      box-sizing: border-box;
     }
-
     h2 {
-      text-align: center;
-      color: #333;
       margin-bottom: 1rem;
-      font-size: clamp(1.25rem, 4vw, 1.75rem);
+      font-size: 1.5rem;
+      text-align: center;
     }
-
     input {
       width: 100%;
-      padding: 0.75rem;
-      margin: 0.5rem 0;
+      padding: 10px;
+      margin: 0.5rem 0 1rem;
       border: 1px solid #ccc;
-      border-radius: 5px;
+      border-radius: 4px;
       font-size: 1rem;
+      box-sizing: border-box;
     }
-
     button {
       width: 100%;
-      padding: 0.75rem;
-      background: var(--primary-color);
+      padding: 10px;
+      background: #6c63ff;
       color: white;
       border: none;
-      border-radius: 5px;
-      font-size: 1rem;
+      border-radius: 4px;
       cursor: pointer;
-      transition: background 0.3s ease;
+      font-size: 1rem;
     }
-
     button:hover {
-      background: var(--primary-hover);
+      background: #574fe1;
     }
-
     .message {
-      margin-top: 10px;
-      text-align: center;
+      margin-top: 1rem;
       font-size: 0.9rem;
+      color: green;
+      text-align: center;
+      word-wrap: break-word;
     }
-
     .error {
-      color: var(--error-color);
+      color: red;
     }
 
-    .success {
-      color: var(--success-color);
-    }
-
+    /* Mobile adjustments */
     @media (max-width: 480px) {
       .container {
         padding: 1.5rem;
       }
+      h2 {
+        font-size: 1.3rem;
+      }
       input, button {
         font-size: 0.95rem;
-        padding: 0.65rem;
       }
     }
   </style>
 </head>
 <body>
 
-<div class="container">
-  <h2>Reset Your Password</h2>
-  <input type="password" id="newPassword" placeholder="Enter new password" />
-  <input type="password" id="confirmPassword" placeholder="Confirm new password" />
-  <button id="resetBtn">Reset Password</button>
-  <div id="message" class="message"></div>
-</div>
+  <div class="container">
+    <h2>Reset Your Password</h2>
+    <input type="password" id="new-password" placeholder="Enter new password" required />
+    <button id="reset-btn">Reset Password</button>
+    <div id="status" class="message"></div>
+  </div>
 
-<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-<script>
-  const SUPABASE_URL = "https://wrlbzyordurczjobjmvl.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndybGJ6eW9yZHVyY3pqb2JqbXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE1NDk3MjksImV4cCI6MjA2NzEyNTcyOX0.bcnkjv9Ty336hZkmCaDJGUlvFruRkBqGtdxlTOHNA0k";
+  <!-- Supabase JS SDK -->
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script>
+    // TODO: Replace with your Supabase credentials
+    const SUPABASE_URL = "https://wrlbzyordurczjobjmvl.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndybGJ6eW9yZHVyY3pqb2JqbXZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE1NDk3MjksImV4cCI6MjA2NzEyNTcyOX0.bcnkjv9Ty336hZkmCaDJGUlvFruRkBqGtdxlTOHNA0k";
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const statusDiv = document.getElementById("status");
+    const resetBtn = document.getElementById("reset-btn");
 
-  // ✅ Exchange token from URL for a Supabase session
-  async function initSession() {
-    const { error } = await client.auth.exchangeCodeForSession(window.location.href);
-    if (error) {
-      document.getElementById("message").innerHTML =
-        `<span class="error">Invalid or expired reset link. Please request a new one.</span>`;
+    let sessionReady = false;
+
+    async function prepareResetSession() {
+      const params = new URLSearchParams(window.location.hash.substring(1));
+      const access_token = params.get("access_token");
+      const refresh_token = params.get("refresh_token");
+
+      if (access_token && refresh_token) {
+        const { error } = await supabase.auth.setSession({
+          access_token,
+          refresh_token
+        });
+        if (error) {
+          statusDiv.textContent = "Error setting session: " + error.message;
+          statusDiv.classList.add("error");
+        } else {
+          sessionReady = true;
+        }
+      } else {
+        statusDiv.textContent = "Invalid or expired reset link. Please request a new one.";
+        statusDiv.classList.add("error");
+      }
     }
-  }
-  initSession();
 
-  document.getElementById("resetBtn").addEventListener("click", async () => {
-    const newPass = document.getElementById("newPassword").value;
-    const confirmPass = document.getElementById("confirmPassword").value;
-    const messageDiv = document.getElementById("message");
+    resetBtn.addEventListener("click", async () => {
+      if (!sessionReady) {
+        statusDiv.textContent = "Auth session missing. Please use the link from your email.";
+        statusDiv.classList.add("error");
+        return;
+      }
+      const newPassword = document.getElementById("new-password").value.trim();
+      if (!newPassword) {
+        statusDiv.textContent = "Please enter a new password.";
+        statusDiv.classList.add("error");
+        return;
+      }
 
-    if (newPass !== confirmPass) {
-      messageDiv.innerHTML = `<span class="error">Passwords do not match.</span>`;
-      return;
-    }
-    if (newPass.length < 6) {
-      messageDiv.innerHTML = `<span class="error">Password must be at least 6 characters long.</span>`;
-      return;
-    }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        statusDiv.textContent = "Error updating password: " + error.message;
+        statusDiv.classList.add("error");
+      } else {
+        statusDiv.textContent = "Password updated successfully! You can now log in.";
+        statusDiv.classList.remove("error");
+      }
+    });
 
-    const { error } = await client.auth.updateUser({ password: newPass });
-
-    if (error) {
-      messageDiv.innerHTML = `<span class="error">${error.message}</span>`;
-    } else {
-      messageDiv.innerHTML = `<span class="success">Password has been reset successfully! You can now log in.</span>`;
-    }
-  });
-</script>
-
+    // Initialize reset session when page loads
+    prepareResetSession();
+  </script>
 </body>
 </html>
+
